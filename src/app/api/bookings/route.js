@@ -53,8 +53,9 @@ export async function POST(request) {
     const { productId, truckNumber, department, percentage, bookingDate } =
       await request.json();
 
-    // ให้ผู้ใช้จองแผนกตัวเองเท่านั้น
-    if (department !== decoded.department) {
+    // จำกัดเฉพาะแผนกตัวเอง ยกเว้น admin
+    const isAdminUser = decoded.isAdmin || decoded.username === 'adminscrap';
+    if (!isAdminUser && department !== decoded.department) {
       return NextResponse.json(
         { error: `คุณไม่สามารถจองแผนก ${department} ได้` },
         { status: 403 }
