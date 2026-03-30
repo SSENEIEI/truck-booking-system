@@ -7,7 +7,7 @@ const SECRET_KEY = process.env.JWT_SECRET;
 export async function GET() {
   try {
     const products = await query(
-      "SELECT id, name, vendor FROM products ORDER BY name"
+      "SELECT id, name, vendor, price, grade FROM products ORDER BY name"
     );
     return NextResponse.json(products);
   } catch (error) {
@@ -27,10 +27,10 @@ export async function POST(req) {
     if (!decoded.isAdmin)
       return NextResponse.json({ error: "สิทธิ์ไม่เพียงพอ" }, { status: 403 });
 
-    const { name, vendor } = await req.json();
+    const { name, vendor, price, grade } = await req.json();
     await query(
-      "INSERT INTO products (name, vendor) VALUES (?, ?)",
-      [name, vendor]
+      "INSERT INTO products (name, vendor, price, grade) VALUES (?, ?, ?, ?)",
+      [name, vendor, price || 0, grade || '']
     );
 
     return NextResponse.json({ message: "เพิ่มสินค้าเรียบร้อย" });
@@ -51,10 +51,10 @@ export async function PUT(req) {
     if (!decoded.isAdmin)
       return NextResponse.json({ error: "สิทธิ์ไม่เพียงพอ" }, { status: 403 });
 
-    const { id, name, vendor } = await req.json();
+    const { id, name, vendor, price, grade } = await req.json();
     await query(
-      "UPDATE products SET name = ?, vendor = ? WHERE id = ?",
-      [name, vendor, id]
+      "UPDATE products SET name = ?, vendor = ?, price = ?, grade = ? WHERE id = ?",
+      [name, vendor, price || 0, grade || '', id]
     );
 
     return NextResponse.json({ message: "แก้ไขสินค้าเรียบร้อย" });

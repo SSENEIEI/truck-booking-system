@@ -21,10 +21,16 @@ const PERIODS = [
 const TRUCK_PERIOD = {
 	1: "morning",
 	2: "morning",
-	3: "afternoon",
-	4: "afternoon",
-	5: "evening",
-	6: "evening",
+	3: "morning",
+	4: "morning",
+	5: "afternoon",
+	6: "afternoon",
+	7: "afternoon",
+	8: "afternoon",
+	9: "evening",
+	10: "evening",
+	11: "evening",
+	12: "evening",
 };
 
 // Utility: format date to yyyy-mm-dd (LOCAL time, ไม่ใช้ toISOString ป้องกัน timezone ลบวัน)
@@ -253,7 +259,7 @@ export default function DashboardWeek() {
 			</div>
 			{SHOW_META && (
 				<p style={{ marginTop: 20, fontSize: 12, color: '#555' }}>
-					ดึงข้อมูลจริงแล้ว (poll ทุก {BOOKINGS_POLL_MS/1000}s) และแยกช่วงเวลาแบบอนุมานจากหมายเลขรถ (1-2=เช้า,3-4=บ่าย,5-6=เย็น). หากจะให้แม่นยำควรเพิ่มคอลัมน์ period ในตาราง bookings.
+					ดึงข้อมูลจริงแล้ว (poll ทุก {BOOKINGS_POLL_MS/1000}s) และแยกช่วงเวลาแบบอนุมานจากหมายเลขรถ (1-4=เช้า,5-8=บ่าย,9-12=เย็น). หากจะให้แม่นยำควรเพิ่มคอลัมน์ period ในตาราง bookings.
 				</p>
 			)}
 		</div>

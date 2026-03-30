@@ -90,11 +90,12 @@ export async function initDatabase(options = {}) {
   // - Foreign keys supported in recent TiDB; if cluster disallows, catch & continue.
 
   const statements = [
-    // products
     `CREATE TABLE IF NOT EXISTS products (
        id INT PRIMARY KEY AUTO_INCREMENT,
        name VARCHAR(150) NOT NULL,
        vendor VARCHAR(150) NOT NULL,
+       price DECIMAL(10,2) NOT NULL DEFAULT 0,
+       grade VARCHAR(50) NOT NULL DEFAULT '',
        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
        UNIQUE KEY unique_product_vendor (name, vendor)
      ) CHARSET=utf8mb4`,
@@ -170,13 +171,13 @@ export async function initDatabase(options = {}) {
 
   if (seed) {
     // Seed sample data only if tables empty
-    await pool.query(`INSERT INTO products (id, name, vendor) VALUES 
-      (3,'ตัวอย่างสินค้า1','TEST1'),
-      (4,'ตัวอย่างสินค้า2','TEST2'),
-      (5,'ตัวอย่างสินค้า3','TEST3'),
-      (6,'ตัวอย่างสินค้า4','TEST4'),
-      (8,'ตัวอย่างสินค้า5','TEST5')
-      ON DUPLICATE KEY UPDATE name=VALUES(name), vendor=VALUES(vendor)`);
+    await pool.query(`INSERT INTO products (id, name, vendor, price, grade) VALUES 
+      (3,'ตัวอย่างสินค้า1','TEST1', 100, 'A'),
+      (4,'ตัวอย่างสินค้า2','TEST2', 200, 'B'),
+      (5,'ตัวอย่างสินค้า3','TEST3', 300, 'C'),
+      (6,'ตัวอย่างสินค้า4','TEST4', 400, 'A'),
+      (8,'ตัวอย่างสินค้า5','TEST5', 500, 'A')
+      ON DUPLICATE KEY UPDATE name=VALUES(name), vendor=VALUES(vendor), price=VALUES(price), grade=VALUES(grade)`);
     // Seed locations
     await pool.query(`INSERT INTO locations (name) VALUES ('AC'),('RF'),('EMR'),('treasuryOUT')
       ON DUPLICATE KEY UPDATE name=VALUES(name)`);

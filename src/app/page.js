@@ -342,9 +342,16 @@ export default function Home() {
     id: "",
     name: "",
     vendor: "",
+    price: "",
+    grade: "",
   });
   const [productAction, setProductAction] = useState("add"); // "add" | "edit"
   const [productSort, setProductSort] = useState("added"); // added | name | vendor
+  
+  // Dashboard Table filters
+  const [mainTableSort, setMainTableSort] = useState("added"); // "added" | "name" | "vendor"
+  const [hideEmptyProductsByDate, setHideEmptyProductsByDate] = useState({});
+  const [loadingBookings, setLoadingBookings] = useState(false);
   // Locations (persistent via API)
   const [locations, setLocations] = useState([]); // [{id,name}]
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -503,7 +510,7 @@ export default function Home() {
   // Function to open the product modal
   const openProductModal = (
     action,
-    product = { id: "", name: "", vendor: "" }
+    product = { id: "", name: "", vendor: "", price: "", grade: "" }
   ) => {
     setProductAction(action);
     setProductForm(product);
@@ -577,6 +584,35 @@ export default function Home() {
     return list.sort((a,b)=> (a.id||0) - (b.id||0));
   }, [products, productSort]);
 
+  // Filtered and sorted products for Dashboard Schedule table
+  const filteredAndSortedMainProducts = useMemo(() => {
+    let list = [...products];
+    const isHiddenForDate = hideEmptyProductsByDate[selectedDate] || false;
+    
+    // 1. Filter empty bookings
+    if (isHiddenForDate) {
+      list = list.filter(p => {
+        return bookings.some(b => b.product_id === p.id);
+      });
+    }
+
+    // 2. Sort main table
+    if (mainTableSort === 'name') {
+      list.sort((a,b)=> (a.name||'').localeCompare(b.name||'', 'th')); 
+    } else if (mainTableSort === 'vendor') {
+      list.sort((a,b)=> {
+        const v = (a.vendor||'').localeCompare(b.vendor||'', 'th');
+        if (v !== 0) return v;
+        return (a.name||'').localeCompare(b.name||'', 'th');
+      });
+    } else {
+      // added (id asc)
+      list.sort((a,b)=> (a.id||0) - (b.id||0));
+    }
+    
+    return list;
+  }, [products, mainTableSort, hideEmptyProductsByDate, selectedDate, bookings]);
+
   // Initial load (intentional single run)
   useEffect(() => {
     const token =
@@ -591,6 +627,19 @@ export default function Home() {
       loadProducts();
       loadBookings();
   fetchLocations();
+      
+      // Load saved preferences
+      const savedSort = localStorage.getItem("mainTableSort");
+      if (savedSort) setMainTableSort(savedSort);
+      
+      const savedHideMap = localStorage.getItem("hideEmptyProductsMap");
+      if (savedHideMap) {
+        try {
+          setHideEmptyProductsByDate(JSON.parse(savedHideMap));
+        } catch (e) {
+          console.error("Failed to parse hideEmptyProductsMap");
+        }
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -624,6 +673,9 @@ export default function Home() {
       const token = localStorage.getItem("token");
       if (!token) return;
 
+      setLoadingBookings(true);
+      setBookings([]); // Clear old bookings immediately when switching dates
+
       const response = await fetch(`/api/bookings?date=${selectedDate}`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -634,6 +686,8 @@ export default function Home() {
       setBookings(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Error loading bookings:", error);
+    } finally {
+      setLoadingBookings(false);
     }
   };
 
@@ -964,7 +1018,7 @@ export default function Home() {
           flexWrap: "wrap",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <label htmlFor="date" style={styles.dateLabel}>
             เลือกวันที่:
           </label>
@@ -975,6 +1029,38 @@ export default function Home() {
             onChange={(e) => setSelectedDate(e.target.value)}
             style={styles.dateInput}
           />
+          <select 
+            value={mainTableSort} 
+            onChange={e => {
+              setMainTableSort(e.target.value);
+              localStorage.setItem("mainTableSort", e.target.value);
+            }}
+            style={{ padding: '10px', borderRadius: '8px', border: '1px solid #bdc3c7', marginLeft: '10px' }}
+          >
+            <option value="added">เรียงจากที่เพิ่ม</option>
+            <option value="name">เรียงจากชื่อประเภทสินค้า</option>
+            <option value="vendor">เรียงจาก Vendor</option>
+          </select>
+          <button 
+            onClick={() => {
+              const currentVal = hideEmptyProductsByDate[selectedDate] || false;
+              const newMap = { ...hideEmptyProductsByDate, [selectedDate]: !currentVal };
+              setHideEmptyProductsByDate(newMap);
+              localStorage.setItem("hideEmptyProductsMap", JSON.stringify(newMap));
+            }}
+            style={{ 
+              padding: '10px 15px', 
+              borderRadius: '8px', 
+              border: 'none', 
+              backgroundColor: hideEmptyProductsByDate[selectedDate] ? '#e74c3c' : '#bdc3c7', 
+              color: hideEmptyProductsByDate[selectedDate] ? 'white' : '#2c3e50',
+              cursor: 'pointer',
+              fontWeight: '600',
+              transition: 'background-color 0.3s'
+            }}
+          >
+            {hideEmptyProductsByDate[selectedDate] ? '❌ ยกเลิกซ่อนสินค้าที่ไม่มีการจอง' : '👁️ ซ่อนสินค้าที่ไม่มีการจอง'}
+          </button>
         </div>
         <div style={styles.actionButtonGroup}>
           <a
@@ -1037,25 +1123,25 @@ export default function Home() {
               </th>
               <th
                 style={{ ...styles.tableHeader, textAlign: "center", backgroundColor: "#3498db" }}
-                colSpan={2}
+                colSpan={4}
               >
                 08:00 - 12:00
               </th>
               <th
                 style={{ ...styles.tableHeader, textAlign: "center", backgroundColor: "#2ecc71" }}
-                colSpan={2}
+                colSpan={4}
               >
                 13:00 - 17:00
               </th>
               <th
                 style={{ ...styles.tableHeader, textAlign: "center", backgroundColor: "#e74c3c" }}
-                colSpan={2}
+                colSpan={4}
               >
                 18:00 - 20:00
               </th>
             </tr>
             <tr>
-              {[1, 2, 3, 4, 5, 6].map((num) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((num) => (
                 <th
                   key={num}
                   style={{
@@ -1069,11 +1155,11 @@ export default function Home() {
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => (
+            {filteredAndSortedMainProducts.map((product) => (
               <tr key={product.id}>
                 <td style={styles.productNameCell}>{product.name}</td>
                 <td style={styles.vendorCell}>{product.vendor}</td>
-                {[1, 2, 3, 4, 5, 6].map((truckNum) => {
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((truckNum) => {
                   const truckBookings = getTruckBookings(truckNum).filter(
                     (b) => b.product_id === product.id
                   );
@@ -1236,6 +1322,8 @@ export default function Home() {
                 <tr style={{ backgroundColor: "#34495e", color: "white" }}>
                   <th style={styles.tableHeader}>ชื่อสินค้า</th>
                   <th style={styles.tableHeader}>Vendor</th>
+                  <th style={styles.tableHeader}>Price</th>
+                  <th style={styles.tableHeader}>Grade</th>
                   <th style={styles.tableHeader}>Action</th>
                 </tr>
               </thead>
@@ -1244,6 +1332,8 @@ export default function Home() {
                   <tr key={p.id} style={{ borderBottom: "1px solid #dfe6e9" }}>
                     <td style={{ padding: "12px" }}>{p.name}</td>
                     <td style={{ padding: "12px" }}>{p.vendor}</td>
+                    <td style={{ padding: "12px" }}>{p.price}</td>
+                    <td style={{ padding: "12px" }}>{p.grade}</td>
                     <td
                       style={{ padding: "12px", display: "flex", gap: "10px" }}
                     >
@@ -1281,7 +1371,7 @@ export default function Home() {
                 {sortedProducts.length === 0 && (
                   <tr>
                     <td
-                      colSpan={3}
+                      colSpan={5}
                       style={{
                         textAlign: "center",
                         padding: "20px",
@@ -1341,6 +1431,39 @@ export default function Home() {
                   style={styles.modalInput}
                   disabled={!user.isAdmin}
                   required
+                />
+              </div>
+
+              <div style={styles.modalFormGroup}>
+                <label style={styles.modalLabel}>ราคา (Price):</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={productForm.price || ''}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      price: e.target.value,
+                    }))
+                  }
+                  style={styles.modalInput}
+                  disabled={!user.isAdmin}
+                />
+              </div>
+
+              <div style={styles.modalFormGroup}>
+                <label style={styles.modalLabel}>เกรด (Grade):</label>
+                <input
+                  type="text"
+                  value={productForm.grade || ''}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      grade: e.target.value,
+                    }))
+                  }
+                  style={styles.modalInput}
+                  disabled={!user.isAdmin}
                 />
               </div>
 
